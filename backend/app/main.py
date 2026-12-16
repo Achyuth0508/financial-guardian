@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from app.api.v1 import api_router
 from app.config import get_settings
 from app.db import SessionLocal
+import app.jobs.handlers  # noqa: F401  (registers job handlers)
 from app.jobs.executor import recover_interrupted_jobs
 from app.jobs.inprocess import InProcessJobRunner
 

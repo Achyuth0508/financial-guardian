@@ -1,9 +1,7 @@
 from fastapi import APIRouter
 
-from app.api.v1 import audit, auth, health, jobs
+from app.api.v1 import audit, auth, health, investigations, jobs, monitoring, oversight, transactions
 
 api_router = APIRouter(prefix="/api/v1")
-api_router.include_router(health.router)
-api_router.include_router(auth.router)
-api_router.include_router(jobs.router)
-api_router.include_router(audit.router)
+for module in (health, auth, jobs, audit, investigations, transactions, monitoring, oversight):
+    api_router.include_router(module.router)

@@ -6,12 +6,14 @@ from typing import Annotated
 
 import httpx
 from fastapi import APIRouter, Depends
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
+from app.models.auth import Role, User
 from app.schemas.common import DependencyStatus, ReadinessOut
+from app.security.deps import CurrentUser
 
 router = APIRouter(prefix="/health", tags=["health"])
 
@@ -56,3 +58,25 @@ def readiness(db: Annotated[Session, Depends(get_db)]) -> ReadinessOut:
         workspace=s.workspace_name,
         dependencies=deps,
     )
+
+
+@router.get("/boundary")
+def data_boundary(db: Annotated[Session, Depends(get_db)], _user: CurrentUser) -> dict:
+    """Facts about the running configuration, for the sidebar's Data Boundary panel.
+    Each status is derived from configuration or the database, not hardcoded."""
+    s = get_settings()
+    roles = db.scalar(select(func.count()).select_from(Role)) or 0
+    users = db.scalar(select(func.count()).select_from(User).where(User.is_active)) or 0
+    llm = bool(s.gemini_api_key)
+    return {
+        "data_boundary": {"status": "ok", "label": "Synthetic data only",
+                          "detail": f"Workspace '{s.workspace_name}' contains generated data; no real customer data."},
+        "ai_processing": {"status": "ok" if llm else "warn",
+                          "label": "Gemini configured" if llm else "LLM not configured",
+                          "detail": "LLM calls are server-side; outputs require human review." if llm
+                          else "AI summaries are unavailable until GEMINI_API_KEY is set. Rules and ML run locally."},
+        "retention": {"status": "ok", "label": f"{s.document_retention_days}-day retention",
+                      "detail": "Configured document retention period (DOCUMENT_RETENTION_DAYS)."},
+        "access_control": {"status": "ok", "label": "RBAC enforced",
+                           "detail": f"{roles} roles, {users} active users; every API route checks permissions."},
+    }

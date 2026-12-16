@@ -43,7 +43,11 @@ def clean_db(owner_engine):
     only by explicitly disabling the append-only triggers."""
     with owner_engine.begin() as conn:
         conn.execute(text("ALTER TABLE audit_events DISABLE TRIGGER USER"))
-        conn.execute(text("TRUNCATE audit_events, jobs, users RESTART IDENTITY CASCADE"))
+        conn.execute(text(
+            "TRUNCATE audit_events, jobs, users, escalations, reviewer_actions, risk_indicators, investigations, "
+            "transaction_scores, model_runs, transactions, ingestion_batches, counterparties, customer_profiles, "
+            "customers, compliance_rules RESTART IDENTITY CASCADE"
+        ))
         conn.execute(text("ALTER TABLE audit_events ENABLE TRIGGER USER"))
     yield
 

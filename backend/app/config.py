@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     # Comma-separated list, e.g. "http://localhost:3000,http://127.0.0.1:3000"
     cors_origins: str = "http://localhost:3000"
     job_worker_threads: int = 2
+    escalation_sla_hours: int = 48
+    model_dir: str = "/data/storage/models"
 
     @property
     def cors_origin_list(self) -> list[str]:
