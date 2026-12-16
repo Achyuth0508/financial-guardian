@@ -1,0 +1,90 @@
+"""Test configuration.
+
+Tests run against a REAL Postgres test database (financial_guardian_test),
+because the behaviour under test (advisory locks, triggers, role grants)
+only exists in Postgres. The app connects as the least-privilege role; the
+owner engine is used only for setup and for simulating an attacker.
+"""
+
+import os
+
+# Must run before importing anything from `app`, which reads settings at import.
+os.environ["DATABASE_URL"] = os.environ["TEST_APP_DATABASE_URL"]
+os.environ["MIGRATION_DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
+
+import pytest  # noqa: E402
+from alembic.config import Config  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import create_engine, select, text  # noqa: E402
+
+from alembic import command  # noqa: E402
+from app.db import SessionLocal  # noqa: E402
+from app.models.auth import Role, User  # noqa: E402
+from app.security.passwords import hash_password  # noqa: E402
+
+TEST_PASSWORD = "test-password-123"
+
+
+@pytest.fixture(scope="session")
+def owner_engine():
+    engine = create_engine(os.environ["TEST_DATABASE_URL"])
+    cfg = Config(os.path.join(os.path.dirname(__file__), "..", "alembic.ini"))
+    cfg.set_main_option("script_location", os.path.join(os.path.dirname(__file__), "..", "alembic"))
+    cfg.attributes["url"] = os.environ["TEST_DATABASE_URL"]
+    command.downgrade(cfg, "base")
+    command.upgrade(cfg, "head")
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def clean_db(owner_engine):
+    """Empty mutable tables before each test. Only the owner can do this, and
+    only by explicitly disabling the append-only triggers."""
+    with owner_engine.begin() as conn:
+        conn.execute(text("ALTER TABLE audit_events DISABLE TRIGGER USER"))
+        conn.execute(text("TRUNCATE audit_events, jobs, users RESTART IDENTITY CASCADE"))
+        conn.execute(text("ALTER TABLE audit_events ENABLE TRIGGER USER"))
+    yield
+
+
+@pytest.fixture
+def db():
+    with SessionLocal() as session:
+        yield session
+
+
+@pytest.fixture
+def make_user(db):
+    def _make(role: str, email: str | None = None) -> User:
+        role_obj = db.scalar(select(Role).where(Role.name == role))
+        user = User(
+            email=email or f"{role}@test.example",
+            full_name=f"Test {role}",
+            password_hash=hash_password(TEST_PASSWORD),
+            role_id=role_obj.id,
+        )
+        db.add(user)
+        db.commit()
+        return user
+
+    return _make
+
+
+@pytest.fixture
+def client():
+    from app.main import app
+
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture
+def login(client):
+    def _login(email: str) -> dict:
+        r = client.post("/api/v1/auth/login", json={"email": email, "password": TEST_PASSWORD})
+        assert r.status_code == 200, r.text
+        client.cookies.clear()  # tests use explicit Bearer headers
+        return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+    return _login

@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+/* Design tokens. Phase 2 expands these; every component uses tokens, not raw hex. */
+@theme {
+  --color-bg: #0a1424;
+  --color-panel: #0f1d33;
+  --color-panel-raised: #13243e;
+  --color-border: #1f3354;
+  --color-text: #d6e1f0;
+  --color-muted: #7f93b2;
+  --color-ok: #2fbf71;
+  --color-warn: #e6a23c;
+  --color-risk: #e5484d;
+  --color-info: #3b82f6;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 13px;
+}
