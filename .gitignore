@@ -8,3 +8,4 @@ node_modules/
 storage/
 mlruns/
 *.joblib
+.vscode/
