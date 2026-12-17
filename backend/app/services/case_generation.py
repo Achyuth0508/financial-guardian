@@ -5,8 +5,8 @@ reviewers can reproduce it:
 
     rule_part  = highest severity weight among rule hits (high 1.0, medium 0.6, low 0.3)
     ml_part    = highest score percentile among ML-flagged transactions (0–1)
-    breadth    = 0.04 per additional distinct indicator type, capped at 0.15
-    priority   = 100 * min(1, 0.55 * rule_part + 0.35 * ml_part + breadth)
+    breadth    = 0.05 per additional distinct indicator type, capped at 0.20
+    priority   = 100 * (0.50 * rule_part + 0.30 * ml_part + breadth)      # max exactly 100
 
 It is not a probability of wrongdoing and must not be presented as one.
 """
@@ -28,8 +28,9 @@ from app.rules.engine import RuleHit, RuleSpec, evaluate_customer
 def priority_score(rule_severities: list[str], ml_percentiles: list[float], n_types: int) -> float:
     rule_part = max((SEVERITY_WEIGHT[s] for s in rule_severities), default=0.0)
     ml_part = max(ml_percentiles, default=0.0)
-    breadth = min(0.15, 0.04 * max(0, n_types - 1))
-    return round(100 * min(1.0, 0.55 * rule_part + 0.35 * ml_part + breadth), 1)
+    breadth = min(0.20, 0.05 * max(0, n_types - 1))
+    # Weights sum to 1.0, so only a case that saturates every component reaches 100.
+    return round(100 * (0.50 * rule_part + 0.30 * ml_part + breadth), 1)
 
 
 def risk_category(priority: float) -> str:

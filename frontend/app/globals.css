@@ -1,23 +1,127 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-/* Design tokens. Phase 2 expands these; every component uses tokens, not raw hex. */
-@theme {
-  --color-bg: #0a1424;
-  --color-panel: #0f1d33;
-  --color-panel-raised: #13243e;
-  --color-border: #1f3354;
-  --color-text: #d6e1f0;
-  --color-muted: #7f93b2;
-  --color-ok: #2fbf71;
-  --color-warn: #e6a23c;
-  --color-risk: #e5484d;
-  --color-info: #3b82f6;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Financial Guardian design tokens: dense, dark-navy command center.
+ * Semantic colours:  ok = operational / success   warn = elevated risk
+ *                    risk = high risk / escalation info = system activity
+ * Components use these tokens (bg-panel, text-muted, border-line ...), never raw hex.
+ */
+@theme inline {
+  --color-bg: #070f1d;
+  --color-panel: #0c1729;
+  --color-panel-2: #101e34;
+  --color-panel-3: #15263f;
+  --color-line: #1c2f4c;
+  --color-line-strong: #2a4469;
+  --color-text: #d5e0ef;
+  --color-text-strong: #f1f5fb;
+  --color-muted: #7c90ae;
+  --color-faint: #50627f;
+  --color-ok: #22c07a;
+  --color-warn: #f0a429;
+  --color-risk: #ef4f5a;
+  --color-info: #3d8bfd;
+  --color-accent: #4fa3ff;
+
+  --font-sans: var(--font-sans), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
+
+  /* shadcn/ui variable mapping */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
 }
 
-html,
-body {
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-size: 13px;
+:root {
+  --radius: 0.25rem;
+  --background: #070f1d;
+  --foreground: #d5e0ef;
+  --card: #0c1729;
+  --card-foreground: #d5e0ef;
+  --popover: #101e34;
+  --popover-foreground: #d5e0ef;
+  --primary: #3d8bfd;
+  --primary-foreground: #ffffff;
+  --secondary: #15263f;
+  --secondary-foreground: #d5e0ef;
+  --muted: #15263f;
+  --muted-foreground: #7c90ae;
+  --accent: #15263f;
+  --accent-foreground: #f1f5fb;
+  --destructive: #ef4f5a;
+  --border: #1c2f4c;
+  --input: #2a4469;
+  --ring: #4fa3ff;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-bg text-text;
+    font-size: 12.5px;
+    line-height: 1.45;
+    font-feature-settings: "tnum" 1, "cv11" 1;
+  }
+  ::selection {
+    background: rgb(61 139 253 / 0.35);
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1f3352;
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer components {
+  /* Section label used in panel headers: small caps, tracked. */
+  .label-caps {
+    @apply text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .table-dense th {
+    @apply h-7 px-2.5 text-left text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted bg-panel-2 border-b border-line whitespace-nowrap;
+  }
+  .table-dense td {
+    @apply h-8 px-2.5 border-b border-line/70 whitespace-nowrap;
+  }
+  .table-dense tbody tr {
+    @apply transition-colors;
+  }
+  .table-dense tbody tr:hover {
+    @apply bg-panel-3/60;
+  }
 }
