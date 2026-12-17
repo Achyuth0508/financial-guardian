@@ -2,13 +2,16 @@
 /** Panels that are not tied to the selected case. */
 import { Activity, FileStack, MessageSquareText, ShieldAlert } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { DocumentTable } from "@/components/documents/doc-table";
+import { PolicyAssistant } from "@/components/documents/policy-assistant";
 import { RiskBadge, Tag } from "@/components/fg/badges";
 import { Panel, PanelBody, PanelHeader } from "@/components/fg/panel";
 import { Empty, ErrorState, Loading } from "@/components/fg/states";
 import { useApi } from "@/lib/client-api";
 import { fmtCountdown, fmtDateTime, fmtDuration, fmtPct } from "@/lib/format";
-import type { Escalation, PilotMetrics } from "@/lib/types";
+import type { DocumentItem, Escalation, PilotMetrics } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** Re-render every 30s so SLA countdowns stay current. */
@@ -24,12 +27,22 @@ function useNow(ms = 30_000) {
 // ------------------------------------------------- C. Evidence packet ---
 
 export function EvidencePacketPanel({ caseRef }: { caseRef: string | null }) {
+  const router = useRouter();
+  const { data, error, loading, reload } = useApi<DocumentItem[]>(caseRef ? `investigations/${caseRef}/evidence` : null);
   return (
     <Panel className="col-span-12 h-[290px] md:col-span-6 xl:col-span-4">
-      <PanelHeader title="Compliance Evidence Packet" icon={<FileStack />} meta={caseRef ?? undefined} />
+      <PanelHeader title="Compliance Evidence Packet" icon={<FileStack />} meta={caseRef ?? undefined}
+        actions={caseRef && <Link href={`/investigations/${caseRef}#evidence`} className="text-[11px] text-accent hover:underline">Open</Link>} />
       <PanelBody>
-        <Empty title="No documents linked"
-          detail={<>Document upload and processing are part of the Evidence Center, which is not built yet. This panel will list the documents linked to <span className="font-mono">{caseRef ?? "the selected case"}</span>.</>} />
+        {!caseRef && <Empty title="No case selected" detail="Select a case in the review queue." />}
+        {loading && !data && <Loading />}
+        {error && <ErrorState message={error} onRetry={reload} className="m-2" />}
+        {data && data.length === 0 && (
+          <Empty title="No documents linked" detail={<>Upload evidence for <span className="font-mono">{caseRef}</span> from the case page or the Evidence Center.</>} />
+        )}
+        {data && data.length > 0 && (
+          <DocumentTable compact items={data} onSelect={(d) => router.push(`/evidence-center?doc=${d.doc_uuid}`)} />
+        )}
       </PanelBody>
     </Panel>
   );
@@ -38,14 +51,13 @@ export function EvidencePacketPanel({ caseRef }: { caseRef: string | null }) {
 // ------------------------------------------------- D. Policy assistant ---
 
 export function PolicyAssistantPanel() {
+  const router = useRouter();
   return (
     <Panel className="col-span-12 h-[290px] md:col-span-6 xl:col-span-4">
-      <PanelHeader title="Internal Policy Assistant" icon={<MessageSquareText />} />
-      <PanelBody className="flex flex-col p-3">
-        <Empty className="flex-1" title="Policy index not built yet"
-          detail="Questions will be answered only from retrieved policy passages, with document and page references. Until the policy collection exists, no answers are given." />
-        <input disabled placeholder="Ask about transaction monitoring, due diligence, escalation…"
-          className="h-8 border border-line bg-panel-2 px-2 text-[12px] placeholder:text-faint disabled:cursor-not-allowed" />
+      <PanelHeader title="Internal Policy Assistant" icon={<MessageSquareText />}
+        actions={<Link href="/policies" className="text-[11px] text-accent hover:underline">Policies</Link>} />
+      <PanelBody className="flex flex-col p-2">
+        <PolicyAssistant compact onOpenSource={(u, c) => router.push(`/evidence-center?doc=${u}&chunk=${c}`)} />
       </PanelBody>
     </Panel>
   );

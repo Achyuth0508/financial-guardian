@@ -62,3 +62,8 @@ def test_citation_validation():
     assert check("P9", "must be reviewed within 48 hours", src).reason == "unknown_source"
     assert check("P1", "must be reviewed within 24 hours", src).reason == "quote_not_in_source"
     assert check("P1", "48 hours", src).reason == "quote_too_short"
+
+
+def test_policy_pdf_rendering_is_deterministic():
+    """Same policy -> same bytes -> same SHA-256, so re-seeding cannot create duplicates."""
+    assert render_policy_pdf(POLICIES[1], DISCLAIMER) == render_policy_pdf(POLICIES[1], DISCLAIMER)

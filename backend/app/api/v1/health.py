@@ -73,7 +73,8 @@ def data_boundary(db: Annotated[Session, Depends(get_db)], _user: CurrentUser) -
                           "detail": f"Workspace '{s.workspace_name}' contains generated data; no real customer data."},
         "ai_processing": {"status": "ok" if llm else "warn",
                           "label": "Gemini configured" if llm else "LLM not configured",
-                          "detail": "LLM calls are server-side; outputs require human review." if llm
+                          "detail": f"Embeddings run locally ({s.embedding_model}). Only retrieved synthetic text is sent to "
+                                    f"{s.gemini_model}, server-side; every output requires human review." if llm
                           else "AI summaries are unavailable until GEMINI_API_KEY is set. Rules and ML run locally."},
         "retention": {"status": "ok", "label": f"{s.document_retention_days}-day retention",
                       "detail": "Configured document retention period (DOCUMENT_RETENTION_DAYS)."},

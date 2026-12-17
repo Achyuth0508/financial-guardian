@@ -205,3 +205,22 @@ def _ask(db, q):
         return policy_qa.answer_question(db, q, None)
     finally:
         s.retrieval_min_score = old
+
+
+def test_hybrid_keyword_gate_finds_exact_phrase_that_dense_ranks_low(db, world):
+    """A passage containing the query's words passes the gate even when its cosine score is below threshold."""
+    for i in range(5):
+        ingest(db, user=world["analyst"], filename=f"r{i}.txt",
+               data=f"Row {i}: amount: 1{i}0.00; channel: wire; category: transfer; counterparty: Supplier {i}".encode(),
+               document_type="transaction_report", investigation=world["a"])
+    ingest(db, user=world["analyst"], filename="letter.txt",
+           data=b"Subject: explanation. The transfers were payments to family members abroad.",
+           document_type="investigation_evidence", investigation=world["a"])
+    hits = search_case_evidence(db, world["a"], "payments to family members", min_score=0.99)
+    assert hits and "family members" in hits[0].text
+    assert hits[0].match == "keyword" and hits[0].keyword_coverage == 1.0
+
+
+def test_gate_rejects_passages_that_fail_both_tests(db, world):
+    _seed_policy(db, world)
+    assert search_policies(db, "chocolate cake recipe", min_score=0.99) == []

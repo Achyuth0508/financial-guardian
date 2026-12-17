@@ -11,7 +11,10 @@
 Ground-truth labels (is_injected_anomaly / anomaly_pattern) are never written
 into documents, so evidence cannot leak the evaluation labels.
 
-Usage: docker compose exec api python -m app.scripts.seed_documents
+Usage: docker compose exec api python -m app.scripts.seed_documents [--reindex]
+  --reindex  drop the Qdrant collections and rebuild every vector from the
+             documents stored in PostgreSQL (needed after an embedding-model
+             or collection-schema change).
 """
 
 import csv
@@ -44,7 +47,11 @@ def _ingest(db, **kw) -> Document | None:
 
 def seed_policies(db) -> int:
     n = 0
+    existing = set(db.scalars(select(PolicyDocument.policy_code).join(Document, Document.id == PolicyDocument.document_id)
+                              .where(Document.deleted_at.is_(None))).all())
     for p in POLICIES:
+        if p["code"] in existing:
+            continue
         doc = _ingest(db, filename=f"{p['code']}.pdf", data=render_policy_pdf(p, DISCLAIMER),
                       document_type=p["type"], title=f"{p['code']} {p['title']}")
         if doc is None:
@@ -137,8 +144,28 @@ def seed_case_evidence(db, n_cases: int = 6) -> int:
     return made
 
 
+def reindex(db) -> int:
+    from app.rag.store import COLLECTIONS, get_client
+
+    client = get_client()
+    for c in COLLECTIONS:
+        if client.collection_exists(c):
+            client.delete_collection(c)
+    import app.rag.store as store_mod
+
+    store_mod._default_store = None  # force re-creation with the current schema
+    docs = db.scalars(select(Document).where(Document.deleted_at.is_(None), Document.status.in_(["indexed", "failed"]))).all()
+    for d in docs:
+        docsvc.process_document(db, d.id)
+    return len(docs)
+
+
 def main() -> int:
+    import sys
+
     with SessionLocal() as db:
+        if "--reindex" in sys.argv:
+            print("re-indexed documents:", reindex(db))
         print("policy documents indexed:", seed_policies(db))
         print("evidence documents indexed:", seed_case_evidence(db))
         print("closed cases indexed into case_history:", case_history.index_all_closed(db))

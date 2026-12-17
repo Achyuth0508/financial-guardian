@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.models.auth import User
 from app.models.cases import CaseStatus, Investigation, ReviewerAction, RiskIndicator
-from app.rag.embeddings import get_embedder
+from app.rag.embeddings import get_embedder, get_sparse_embedder
 from app.rag.store import POINT_NAMESPACE, get_store
 
 
@@ -34,7 +34,8 @@ def index_case(db: Session, inv: Investigation) -> bool:
         return False
     text = summary_text(db, inv)
     vec = get_embedder().embed_passages([text])[0]
-    get_store().upsert("case_history", [str(uuid.uuid5(POINT_NAMESPACE, f"case:{inv.id}"))], [vec], [{
+    sparse = get_sparse_embedder().embed_passages([text])
+    get_store().upsert("case_history", [str(uuid.uuid5(POINT_NAMESPACE, f"case:{inv.id}"))], [vec], sparse, [{
         "investigation_id": inv.id, "customer_id": inv.customer_id, "case_ref": inv.case_ref,
         "document_type": "case_summary", "access_scope": "case_history", "outcome": inv.outcome, "text": text,
     }])

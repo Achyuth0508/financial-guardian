@@ -20,7 +20,7 @@ from app.models.cases import CaseStatus, Investigation
 from app.models.documents import DOCUMENT_TYPES, Document, DocumentChunk, EvidenceRecord
 from app.rag import injection
 from app.rag.chunking import chunk_pages
-from app.rag.embeddings import get_embedder
+from app.rag.embeddings import get_embedder, get_sparse_embedder
 from app.rag.extraction import ExtractionError, detect_type, extract_pages
 from app.rag.store import get_store, point_id
 
@@ -136,6 +136,7 @@ def process_document(session: Session, document_id: int) -> dict:
 
         embedder = get_embedder()
         vectors = embedder.embed_passages([c.text for c in chunks])
+        sparse = get_sparse_embedder().embed_passages([c.text for c in chunks])
         key = scope_key(doc)
         ids = [point_id(doc.sha256, key, c.index) for c in chunks]
         payloads = [{
@@ -149,7 +150,7 @@ def process_document(session: Session, document_id: int) -> dict:
 
         store = get_store()
         store.delete_document(collection_for(doc), doc.id)  # replace any previous version
-        store.upsert(collection_for(doc), ids, vectors, payloads)
+        store.upsert(collection_for(doc), ids, vectors, sparse, payloads)
 
         session.execute(delete(DocumentChunk).where(DocumentChunk.document_id == doc.id))
         session.add_all([DocumentChunk(document_id=doc.id, chunk_index=c.index, page_number=c.page_number,

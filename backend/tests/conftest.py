@@ -119,11 +119,11 @@ def rag_isolation(_test_collections):
     from app.llm.provider import set_llm
     from app.rag.embeddings import set_embedder
     from app.rag.store import COLLECTIONS, VectorStore, set_store
-    from tests.fakes import HashEmbedder
+    from tests.fakes import HashEmbedder, HashSparse
 
     for c in COLLECTIONS:
         _test_collections.delete("test_" + c, points_selector=models.FilterSelector(filter=models.Filter()), wait=True)
-    set_embedder(HashEmbedder())
+    set_embedder(HashEmbedder(), HashSparse())
     set_store(VectorStore(prefix="test_"))
     set_llm(None)
     yield

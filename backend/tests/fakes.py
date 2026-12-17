@@ -28,3 +28,23 @@ class HashEmbedder:
 
     def embed_query(self, text):
         return self._vec(text)
+
+
+class HashSparse:
+    """Term-frequency sparse vectors over hashed tokens (stands in for BM25)."""
+
+    model_name = "test-hash-sparse"
+
+    def _sp(self, text: str):
+        counts: dict[int, float] = {}
+        for w in re.findall(r"[a-z0-9]+", text.lower()):
+            if len(w) >= 3:
+                i = int(hashlib.md5(w.encode()).hexdigest(), 16) % 100_000
+                counts[i] = counts.get(i, 0.0) + 1.0
+        return list(counts), list(counts.values())
+
+    def embed_passages(self, texts):
+        return [self._sp(t) for t in texts]
+
+    def embed_query(self, text):
+        return self._sp(text)

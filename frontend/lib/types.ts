@@ -107,3 +107,39 @@ export type Job = {
   result: Record<string, unknown> | null; error: string | null; created_at: string; started_at: string | null;
   finished_at: string | null;
 };
+
+export type DocumentItem = {
+  doc_uuid: string; title: string; original_filename: string; document_type: string; source: string;
+  mime_type: string; size_bytes: number; sha256: string; access_scope: "global" | "customer" | "investigation";
+  status: "uploaded" | "processing" | "indexed" | "failed" | "deleted"; verification_status: string;
+  page_count: number | null; chunk_count: number | null; injection_flags: string[]; error: string | null;
+  uploaded_at: string; processed_at: string | null; retention_until: string | null; deleted_at: string | null;
+  deletion_reason: string | null; uploaded_by_name: string | null; case_ref: string | null;
+  customer_ref: string | null; policy_code: string | null;
+};
+
+export type DocumentChunk = {
+  id: number; chunk_index: number; page_number: number | null; section: string | null; text: string;
+  injection_suspected: boolean;
+};
+
+export type DocumentDetail = DocumentItem & { chunks: DocumentChunk[]; deletion_blocked_reason: string | null };
+
+export type Passage = {
+  source_id: string; chunk_id: number; document_uuid: string; title: string; document_type: string;
+  page_number: number | null; section: string | null; text: string; score: number;
+  injection_suspected: boolean; case_ref?: string | null;
+  match: "semantic" | "keyword" | "both"; keyword_coverage: number;
+};
+
+export type CitationCheck = {
+  source_id: string; quote: string; valid: boolean; reason: string; chunk_id: number | null;
+  document_id: number | null; title?: string; page_number?: number | null; section?: string | null;
+};
+
+export type PolicyAnswer = {
+  question: string; mode: "generated" | "extractive" | "no_match";
+  answer_status: "answered" | "insufficient_evidence" | "passages_only"; answer: string;
+  citations: CitationCheck[]; rejected_citations: CitationCheck[]; passages: (Passage & { document_uuid: string })[];
+  model: string | null;
+};

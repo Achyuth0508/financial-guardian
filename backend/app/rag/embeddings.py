@@ -39,13 +39,43 @@ class FastEmbedEmbedder:
             return next(iter(self._model.query_embed(text))).tolist()
 
 
+class SparseEmbedder(Protocol):
+    model_name: str
+
+    def embed_passages(self, texts: Sequence[str]) -> list[tuple[list[int], list[float]]]: ...
+    def embed_query(self, text: str) -> tuple[list[int], list[float]]: ...
+
+
+class FastEmbedBM25:
+    """BM25 term weights as a sparse vector. Qdrant applies IDF at query time
+    (collection configured with Modifier.IDF), so this captures exact keyword
+    matches that dense embeddings blur."""
+
+    def __init__(self, model_name: str = "Qdrant/bm25") -> None:
+        from fastembed import SparseTextEmbedding
+
+        self.model_name = model_name
+        self._model = SparseTextEmbedding(model_name)
+        self._lock = threading.Lock()
+
+    def embed_passages(self, texts: Sequence[str]) -> list[tuple[list[int], list[float]]]:
+        with self._lock:
+            return [(e.indices.tolist(), e.values.tolist()) for e in self._model.passage_embed(list(texts))]
+
+    def embed_query(self, text: str) -> tuple[list[int], list[float]]:
+        with self._lock:
+            e = next(iter(self._model.query_embed(text)))
+        return e.indices.tolist(), [float(v) for v in e.values]
+
+
 _override: Embedder | None = None
+_sparse_override: SparseEmbedder | None = None
 
 
-def set_embedder(embedder: Embedder | None) -> None:
-    """Test hook: replace the embedder (e.g. with a deterministic fake)."""
-    global _override
-    _override = embedder
+def set_embedder(embedder: Embedder | None, sparse: SparseEmbedder | None = None) -> None:
+    """Test hook: replace the embedders (e.g. with deterministic fakes)."""
+    global _override, _sparse_override
+    _override, _sparse_override = embedder, sparse
     _default.cache_clear()
 
 
@@ -56,3 +86,12 @@ def _default() -> Embedder:
 
 def get_embedder() -> Embedder:
     return _override or _default()
+
+
+@lru_cache
+def _default_sparse() -> SparseEmbedder:
+    return FastEmbedBM25()
+
+
+def get_sparse_embedder() -> SparseEmbedder:
+    return _sparse_override or _default_sparse()

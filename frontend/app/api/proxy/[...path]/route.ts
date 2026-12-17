@@ -47,7 +47,7 @@ async function forward(req: Request, ctx: { params: Promise<{ path: string[] }> 
     return NextResponse.json({ detail: "API unreachable" }, { status: 503 });
   }
   const outHeaders = new Headers();
-  for (const h of ["content-type", "content-disposition"]) {
+  for (const h of ["content-type", "content-disposition", "x-content-type-options", "content-security-policy"]) {
     const v = upstream.headers.get(h);
     if (v) outHeaders.set(h, v);
   }

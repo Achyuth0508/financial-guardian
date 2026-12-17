@@ -9,6 +9,7 @@ import { Empty, ErrorState, Loading } from "@/components/fg/states";
 import { ActivityChart } from "@/components/investigation/activity-chart";
 import { TransactionsTable } from "@/components/investigation/transactions-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CaseEvidence } from "@/components/investigation/case-evidence";
 import { useApi } from "@/lib/client-api";
 import { ACTION_LABEL, STATUS_LABEL, fmtCountdown, fmtDate, fmtDateTime, fmtMoney } from "@/lib/format";
 import type { CaseDetail } from "@/lib/types";
@@ -162,8 +163,7 @@ export default function InvestigationPage({ params }: { params: Promise<{ ref: s
         </TabsContent>
 
         <TabsContent value="evidence">
-          <Panel><Empty icon={<FileStack />} title="No evidence documents linked"
-            detail="Document upload and retrieval (Evidence Center) are not built yet." /></Panel>
+          <CaseEvidence caseRef={ref} />
         </TabsContent>
 
         <TabsContent value="history" className="grid grid-cols-12 gap-2">

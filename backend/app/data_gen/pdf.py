@@ -2,6 +2,8 @@
 
 import io
 
+from reportlab import rl_config
+
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
@@ -10,6 +12,9 @@ from xml.sax.saxutils import escape
 
 
 def render_policy_pdf(policy: dict, disclaimer: str) -> bytes:
+    # invariant mode removes timestamps/random IDs so the same policy always
+    # renders to identical bytes (stable SHA-256 -> duplicate detection works).
+    rl_config.invariant = 1
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=18 * mm,
                             bottomMargin=18 * mm, title=policy["title"], author="Financial Guardian (synthetic)")

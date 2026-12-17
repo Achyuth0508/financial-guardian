@@ -59,6 +59,8 @@ class PassageOut(BaseModel):
     text: str
     score: float
     injection_suspected: bool
+    match: str = "semantic"
+    keyword_coverage: float = 0.0
     case_ref: str | None = None
 
 

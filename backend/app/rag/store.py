@@ -5,6 +5,9 @@ Three collections, all cosine similarity with HNSW indexing:
   evidence      - chunks of case and customer documents
   case_history  - one summary point per closed investigation
 
+Each point has two named vectors: "dense" (semantic embedding, cosine, HNSW)
+and "sparse" (BM25 term weights, IDF applied by Qdrant) for hybrid retrieval.
+
 Point IDs are UUIDv5(document sha256, scope, chunk index): re-ingesting the
 same file into the same scope overwrites the same points instead of creating
 duplicates.
@@ -20,6 +23,7 @@ from app.config import get_settings
 
 COLLECTIONS = ("policies", "evidence", "case_history")
 POINT_NAMESPACE = uuid.UUID("6f1c7a52-6d0e-4d8e-9a43-1f0b9c2d7e11")
+DENSE, SPARSE = "dense", "sparse"
 
 # Every payload field we filter on gets an index, so filtered HNSW search
 # stays fast and exact as collections grow.
@@ -60,16 +64,21 @@ def ensure_collections(dimension: int, client: QdrantClient | None = None, prefi
         for base in COLLECTIONS:
             name = prefix + base
             if name in existing:
-                size = client.get_collection(name).config.params.vectors.size  # type: ignore[union-attr]
-                if size != dimension:
+                params = client.get_collection(name).config.params
+                vectors = params.vectors if isinstance(params.vectors, dict) else {}
+                if DENSE not in vectors or not (params.sparse_vectors or {}).get(SPARSE):
+                    raise VectorStoreError(f"Collection {name} uses an old schema (no named dense+sparse vectors). "
+                                           "Re-index required: python -m app.scripts.seed_documents --reindex")
+                if vectors[DENSE].size != dimension:
                     raise VectorStoreError(
-                        f"Collection {name} has vector size {size}, embedding model produces {dimension}. "
-                        "Re-index required (delete the collection and re-ingest)."
+                        f"Collection {name} has vector size {vectors[DENSE].size}, embedding model produces {dimension}. "
+                        "Re-index required: python -m app.scripts.seed_documents --reindex"
                     )
                 continue
             client.create_collection(
                 name,
-                vectors_config=models.VectorParams(size=dimension, distance=models.Distance.COSINE),
+                vectors_config={DENSE: models.VectorParams(size=dimension, distance=models.Distance.COSINE)},
+                sparse_vectors_config={SPARSE: models.SparseVectorParams(modifier=models.Modifier.IDF)},
                 hnsw_config=models.HnswConfigDiff(m=16, ef_construct=100),
             )
             for field, schema in PAYLOAD_INDEXES.items():
@@ -97,22 +106,37 @@ class VectorStore:
             raise ValueError(f"Unknown collection {collection}")
         return self.prefix + collection
 
-    def upsert(self, collection: str, ids: list[str], vectors: list[list[float]], payloads: list[dict]) -> None:
+    def upsert(self, collection: str, ids: list[str], vectors: list[list[float]],
+               sparse: list[tuple[list[int], list[float]]], payloads: list[dict]) -> None:
+        points = [models.PointStruct(id=i, payload=p, vector={
+            DENSE: v, SPARSE: models.SparseVector(indices=sp[0], values=sp[1])})
+            for i, v, sp, p in zip(ids, vectors, sparse, payloads, strict=True)]
         try:
-            self.client.upsert(
-                self.name(collection),
-                points=models.Batch(ids=ids, vectors=vectors, payloads=payloads),
-                wait=True,
-            )
+            self.client.upsert(self.name(collection), points=points, wait=True)
         except Exception as e:
             raise VectorStoreError(f"Qdrant upsert failed: {e}") from e
 
     def search(self, collection: str, vector: list[float], flt: models.Filter, limit: int,
                min_score: float) -> list[Hit]:
+        """Dense (semantic) search: cosine similarity over the HNSW index, filtered by payload."""
         try:
             res = self.client.query_points(
-                self.name(collection), query=vector, query_filter=flt, limit=limit,
+                self.name(collection), query=vector, using=DENSE, query_filter=flt, limit=limit,
                 score_threshold=min_score, with_payload=True,
+            )
+        except Exception as e:
+            raise VectorStoreError(f"Qdrant search failed: {e}") from e
+        return [Hit(str(p.id), float(p.score), dict(p.payload or {})) for p in res.points]
+
+    def search_sparse(self, collection: str, sparse: tuple[list[int], list[float]], flt: models.Filter,
+                      limit: int) -> list[Hit]:
+        """Keyword (BM25) search on the sparse vectors, same payload filter."""
+        if not sparse[0]:
+            return []
+        try:
+            res = self.client.query_points(
+                self.name(collection), query=models.SparseVector(indices=sparse[0], values=sparse[1]),
+                using=SPARSE, query_filter=flt, limit=limit, with_payload=True,
             )
         except Exception as e:
             raise VectorStoreError(f"Qdrant search failed: {e}") from e
