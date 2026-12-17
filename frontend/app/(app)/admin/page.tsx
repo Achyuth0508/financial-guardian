@@ -1,5 +1,5 @@
 "use client";
-import { Cpu, Pencil, Server, SlidersHorizontal } from "lucide-react";
+import { Archive, Cpu, Pencil, Server, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { SeverityBadge, Tag } from "@/components/fg/badges";
@@ -22,6 +22,7 @@ export default function AdminPage() {
   const ready = useApi<Ready>("health/ready");
   const train = useJob(models.reload);
   const detect = useJob();
+  const purge = useJob();
   const [editing, setEditing] = useState<Rule | null>(null);
 
   return (
@@ -81,6 +82,18 @@ export default function AdminPage() {
                 <span className="ml-auto text-[10.5px] text-faint">{fmtDateTime(m.trained_at)}</span>
               </div>
             ))}
+          </div>
+        </Panel>
+        <Panel>
+          <PanelHeader title="Document retention" icon={<Archive />} />
+          <div className="flex flex-col gap-2 p-3 text-[11.5px]">
+            <p className="text-muted">Deletes case and customer documents whose retention date has passed, unless linked to an open case (legal hold). Policies are never purged. Deletions keep a tombstone record and an audit event; vectors are removed from Qdrant.</p>
+            <div className="flex items-center gap-2">
+              <button disabled={!isAdmin || purge.running} onClick={() => purge.start("admin/retention/purge")}
+                className="h-7 border border-line px-3 text-text hover:border-line-strong disabled:opacity-50">Run retention purge</button>
+              <JobStatus job={purge.job} />
+            </div>
+            {purge.job?.status === "succeeded" && <div className="font-mono text-[10.5px] text-muted">{JSON.stringify(purge.job.result)}</div>}
           </div>
         </Panel>
         <Panel>

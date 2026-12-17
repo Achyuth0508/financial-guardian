@@ -12,7 +12,7 @@ import { API_URL, SESSION_COOKIE } from "@/lib/config";
 
 const ALLOWED_PREFIXES = [
   "investigations", "transactions", "escalations", "metrics", "rules", "models", "monitoring",
-  "jobs", "audit", "health", "auth/me", "reviewer-actions", "documents", "policies", "agent",
+  "jobs", "audit", "health", "auth/me", "reviewer-actions", "documents", "policies", "agent", "reporting", "admin",
 ];
 
 async function forward(req: Request, ctx: { params: Promise<{ path: string[] }> }) {

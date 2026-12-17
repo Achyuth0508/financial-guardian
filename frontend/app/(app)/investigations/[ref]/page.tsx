@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, Bot, FileStack, History, LineChart, ListTree, ShieldAlert, User } from "lucide-react";
+import { ArrowLeft, Bot, Download, FileStack, History, LineChart, ListTree, ShieldAlert, User } from "lucide-react";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { ActionDialog } from "@/components/fg/action-dialog";
@@ -56,6 +56,12 @@ export default function InvestigationPage({ params }: { params: Promise<{ ref: s
           {sla && <Tag tone={sla.overdue ? "risk" : "warn"}>Escalation SLA {sla.text}</Tag>}
           <DemoBadge className="ml-1" />
           <div className="ml-auto flex flex-wrap gap-1.5">
+            {["pdf", "json"].map((f) => (
+              <a key={f} href={`/api/proxy/investigations/${c.case_ref}/report?format=${f}`} download
+                className="flex h-7 items-center gap-1 border border-line px-2 text-[12px] uppercase text-muted hover:text-text" title={`Export report (${f})`}>
+                <Download className="size-3" />{f}
+              </a>
+            ))}
             {d.available_actions.map((a) => (
               <button key={a} onClick={() => setAction(a)}
                 className={cn("h-7 border px-2.5 text-[12px]",
