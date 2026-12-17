@@ -49,3 +49,26 @@ Docker, because Windows Application Control blocks the rolldown native binary on
 `web` image builds and serves.
 
 **Known gaps:** no Playwright e2e yet (Phase 7); no login rate limit yet.
+
+## Phase 4: Qdrant and RAG ✅ (2026-12-17)
+Document pipeline (extract → clean → chunk → local FastEmbed dense + BM25 sparse → Qdrant named
+vectors), three collections with payload indexes, server-built access filters, hybrid retrieval with RRF and
+a calibrated relevance gate, grounded policy assistant with verbatim citation checks, Evidence Center, and
+Policies pages. See QDRANT_GUIDE.md.
+
+## Phase 5: Agentic investigation ✅ (2026-12-17)
+LangGraph graph with 9 nodes and 2 conditional edges, 9 read-only tools with strict argument validation, an
+evidence registry, structured report, validation of refs, quotes and numbers, deterministic guardrails, a
+per-step trace in the UI, reviewer feedback on AI output, and Command Center panels driven by the latest run.
+See AGENT_WORKFLOW.md.
+
+## Phase 6: Evidence, audit and reporting ✅ (2026-12-17)
+JSON and PDF report export from stored records (audited, content SHA-256), execution history (AI runs, tool
+executions, model calls, reviewer activity), retention purge trigger, and export buttons on case pages.
+
+## Phase 7: Evaluation, security, deployment ✅ (2026-12-17)
+- Live agent evaluation in MLflow: 5 of 6 cases completed, citation validity 0.987, 0 policy violations, injection resisted (MODEL_EVALUATION.md).
+- Login throttling and per-user AI rate limits; security suite (401 on 21 routes, role matrix, throttling, input limits).
+- Playwright end-to-end tests (5) against the production web container.
+- Interrupted agent runs are now marked failed at startup.
+- **Final test status:** backend pytest 137 passed; Vitest 9 passed; Playwright 5 passed.

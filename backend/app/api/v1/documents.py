@@ -25,6 +25,7 @@ from app.schemas.documents import (
     AskRequest, ChunkOut, DeleteRequest, DocumentDetail, DocumentOut, PassageOut, SearchRequest, VerifyRequest,
 )
 from app.security.deps import require_permission
+from app.security.rate_limit import enforce_llm_limit
 from app.services import documents as docsvc
 from app.services import workflow
 
@@ -251,6 +252,7 @@ def list_policies(db: DB, user: Reader) -> list[DocumentOut]:
 
 @router.post("/policies/ask")
 def ask_policy(db: DB, user: Reader, body: AskRequest) -> dict:
+    enforce_llm_limit(user.id)
     try:
         result = policy_qa.answer_question(db, body.question, user.id)
     except VectorStoreError as e:

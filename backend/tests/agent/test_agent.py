@@ -254,3 +254,36 @@ def test_agent_api_authorization_and_review(client, login, db, case):
     assert client.post(f"/api/v1/agent/runs/{run.id}/review", headers=hs,
                        json={"verdict": "useful", "note": "Findings match the transactions."}).status_code == 200
     assert client.get(f"/api/v1/agent/runs/{run.id}", headers=hs).json()["reviews"][0]["verdict"] == "useful"
+
+
+def test_quotes_of_indicator_text_are_verified_and_altered_quotes_fail(db, case):
+    ind = db.scalar(select(RiskIndicator).where(RiskIndicator.rule_id == "TM-004"))
+    rep = good_report(findings=[
+        {"statement": "Near-threshold activity.", "refs": [f"IND:{ind.id}"], "quote": "3 near threshold"},
+        {"statement": "Altered.", "refs": [f"IND:{ind.id}"], "quote": "30 near threshold"},
+    ])
+    run = run_agent(db, case, scripted([AgentTurn(text="done")], rep))
+    checks = db.scalars(select(CitationCheckRecord).where(CitationCheckRecord.run_id == run.id,
+                                                          CitationCheckRecord.section == "finding")).all()
+    by_item = {(c.item_index, c.reason) for c in checks}
+    assert (0, "quote_verified") in by_item
+    assert (1, "quote_not_in_source") in by_item
+
+
+def test_startup_recovery_fails_agent_runs_of_interrupted_jobs(db, case):
+    from app.jobs.executor import recover_interrupted_jobs
+    from app.models.jobs import Job, JobStatus
+
+    job = Job(job_type="agent.investigate", payload={}, status=JobStatus.running)
+    db.add(job)
+    db.flush()
+    run = create_run(db, case["inv"], case["senior"])
+    run.job_id, run.status = str(job.id), "running"
+    other = AgentRun(investigation_id=case["inv"].id, started_by=case["senior"].id, status="running",
+                     prompt_version="agent-v1", job_id=None)  # e.g. an evaluation run outside the API process
+    db.add(other)
+    db.commit()
+    recover_interrupted_jobs(db)
+    db.expire_all()
+    assert db.get(AgentRun, run.id).status == "failed"
+    assert db.get(AgentRun, other.id).status == "running"

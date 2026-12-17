@@ -27,9 +27,26 @@ Qdrant (added in Phase 4) stores only vectors and their payloads, never relation
 `UNIQUE(prev_hash)` means two events can never claim the same predecessor. A fork in the chain
 is therefore impossible at the database level, even if the application lock had a bug.
 
-## Planned (later phases)
+## Later migrations
 
-customers, customer_profiles, counterparties, transactions, transaction_scores, compliance_rules,
-risk_indicators, investigations, documents, document_chunks, evidence_records, policy_documents,
-agent_runs, agent_steps, tool_calls, llm_calls, citation_checks, reviewer_actions, escalations,
-model_runs. Each will be added in its own migration in the phase that uses it.
+| Migration | Tables |
+|---|---|
+| `0002_monitoring_cases` | `customers`, `customer_profiles`, `counterparties` (with a synthetic watchlist flag), `transactions`, `ingestion_batches`, `transaction_scores`, `model_runs`, `compliance_rules` (versioned config), `investigations`, `risk_indicators` (source = rule or ml, kept separate), `reviewer_actions` (append-only), `escalations` (with `due_at`) |
+| `0003_documents_rag` | `documents` (sha256, scope, status, verification, injection flags, retention, tombstone fields), `document_chunks` (text, page, section, Qdrant point id), `policy_documents` (code, version, topic), `evidence_records` (document ↔ case link), `llm_calls` (append-only) |
+| `0004_agent_trace` | `agent_runs` (status, model, prompt version, report, coverage, guardrails), `agent_steps`, `citation_checks`, `agent_reviews` (append-only) |
+
+### Grants worth knowing
+- `fg_app` has SELECT and INSERT only on `audit_events`, `reviewer_actions`, `llm_calls`,
+  `agent_steps`, `citation_checks` and `agent_reviews`. These are histories, so the app can
+  add to them but never change them.
+- `documents` has no DELETE grant. Deletion sets `deleted_at`, `deleted_by` and
+  `deletion_reason` (a tombstone), removes the file and the Qdrant points, and writes an audit
+  event.
+
+### Postgres versus Qdrant
+Postgres is the source of truth for documents and chunks: text, page and section. Qdrant holds
+the vectors plus a payload copy of the filter fields (`document_id`, `customer_id`,
+`investigation_id`, `document_type`, `access_scope`, `page_number`, `section`, `source_name`).
+Each Qdrant hit is re-checked against Postgres (not deleted, user allowed) before it is used.
+A Qdrant collection can be rebuilt from Postgres at any time (`seed_documents --reindex`).
+See [QDRANT_GUIDE.md](QDRANT_GUIDE.md).

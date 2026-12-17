@@ -17,6 +17,7 @@ from app.models.auth import User
 from app.models.documents import LlmCall
 from app.models.cases import Investigation
 from app.security.deps import require_permission
+from app.security.rate_limit import enforce_llm_limit
 from app.services import workflow
 from app.agent.runner import create_run
 
@@ -46,6 +47,7 @@ def _get_run(db: Session, user: User, run_id: int) -> tuple[AgentRun, Investigat
 @router.post("/investigations/{case_ref}/agent-runs", status_code=202)
 def start_run(case_ref: str, db: DB, user: Reviewer, runner: JobRunnerDep) -> dict:
     inv = get_visible_case(db, user, case_ref)
+    enforce_llm_limit(user.id)
     if not llm_configured():
         raise HTTPException(503, "The language model is not configured (GEMINI_API_KEY).")
     try:

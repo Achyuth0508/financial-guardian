@@ -11,6 +11,7 @@ from app.models.auth import User
 from app.schemas.common import LoginRequest, LoginResponse, UserOut
 from app.security.deps import ACCESS_COOKIE, CurrentUser
 from app.security.passwords import verify_password
+from app.security.rate_limit import login_failures
 from app.security.tokens import create_access_token
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -25,14 +26,23 @@ def to_user_out(user: User) -> UserOut:
 
 @router.post("/login", response_model=LoginResponse)
 def login(body: LoginRequest, response: Response, db: Annotated[Session, Depends(get_db)]) -> LoginResponse:
-    user = db.scalar(select(User).where(User.email == body.email.lower()))
+    key = body.email.lower()
+    wait = login_failures.retry_after(key)
+    if wait:
+        append_event(db, event_type="auth.login_throttled", entity_type="user", entity_id=key, payload={})
+        db.commit()
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many failed sign-in attempts. Try again later.",
+                            headers={"Retry-After": str(wait)})
+    user = db.scalar(select(User).where(User.email == key))
     if not verify_password(body.password, user.password_hash if user else None) or not user or not user.is_active:
         # Don't record which part was wrong; log only the attempted email.
+        login_failures.hit(key)
         append_event(db, event_type="auth.login_failed", entity_type="user",
                      entity_id=body.email.lower(), payload={})
         db.commit()
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
 
+    login_failures.reset(key)
     token = create_access_token(user.id, user.role.name)
     s = get_settings()
     response.set_cookie(

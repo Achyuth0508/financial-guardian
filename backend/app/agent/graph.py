@@ -162,6 +162,8 @@ def build_graph(ctx: ToolContext, run: AgentRun, llm: LLMClient):
                                       {"source": i.source, "rule_id": i.rule_id, "severity": i.severity, "detail": i.detail,
                                        "transaction": f"TXN:{ext[i.transaction_id]}" if i.transaction_id in ext else None,
                                        **{k: v for k, v in ev_data.items() if k != "explanation"}},
+                                      # The stored indicator text is quotable, so a quote of it can be verified.
+                                      text=f"{i.title}. {i.detail}",
                                       link={"type": "indicator", "id": i.id}))
         rule_ids = sorted({i.rule_id for i in inds if i.rule_id})
         docs = ctx.session.scalar(select(func.count()).select_from(Document).where(

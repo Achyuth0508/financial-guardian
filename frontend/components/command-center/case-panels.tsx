@@ -62,7 +62,7 @@ export function AiSummaryPanel({ caseRef, state, agent }: { caseRef: string | nu
                         {failed.includes(i) ? <XCircle className="mt-0.5 size-3 shrink-0 text-risk" /> : <CheckCircle2 className="mt-0.5 size-3 shrink-0 text-ok" />}
                         <div className="min-w-0 flex-1">
                           <div className="text-text">{f.statement}</div>
-                          <div className="mt-0.5 flex flex-wrap gap-1">{f.refs.map((r) => <RefChip key={r} refId={r.trim()} ev={ev[r.trim()]} caseRef={d.case.case_ref} invalid />)}</div>
+                          <div className="mt-0.5 flex flex-wrap gap-1">{f.refs.map((r) => <RefChip key={r} refId={r.trim()} ev={ev[r.trim()]} caseRef={d.case.case_ref} />)}</div>
                         </div>
                       </li>
                     ))}

@@ -70,8 +70,18 @@ def recover_interrupted_jobs(session: Session) -> int:
             error="Interrupted: the API process restarted before the job finished.",
             finished_at=datetime.now(UTC),
         )
+        .returning(Job.id)
     )
-    count = res.rowcount or 0
+    job_ids = [str(i) for i in res.scalars().all()]
+    count = len(job_ids)
+    if job_ids:
+        # AI runs executed by those jobs would otherwise stay "running" forever.
+        from app.models.agent import AgentRun
+
+        session.execute(update(AgentRun).where(AgentRun.job_id.in_(job_ids),
+                                               AgentRun.status.in_(["queued", "running"]))
+                        .values(status="failed", error="Interrupted: the API process restarted before the run finished.",
+                                finished_at=datetime.now(UTC)))
     if count:
         append_event(
             session,

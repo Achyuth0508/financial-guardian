@@ -9,3 +9,5 @@ storage/
 mlruns/
 *.joblib
 .vscode/
+frontend/test-results/
+frontend/playwright-report/

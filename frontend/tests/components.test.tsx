@@ -70,3 +70,27 @@ describe("ActionDialog", () => {
     expect(screen.getByText(/recorded under your name/i)).toBeInTheDocument();
   });
 });
+
+describe("AI report pieces", () => {
+  it("shows coverage as evidence measures and marks missing values as n/a, never as 0%", async () => {
+    const { CoverageMeters } = await import("@/components/agent/agent-report");
+    render(<CoverageMeters coverage={{
+      findings_supported: { value: 0.8, detail: "4 of 5" }, indicator_coverage: { value: null, detail: "none" },
+      policy_support: { value: 1, detail: "2 of 2" }, data_consistency: { value: 0.25, detail: "1 of 4" },
+      invalid_citations: 1, note: "",
+    } as never} />);
+    expect(screen.getByText("80%")).toBeInTheDocument();
+    expect(screen.getByText("25%")).toBeInTheDocument();
+    expect(screen.queryByText("0%")).not.toBeInTheDocument();
+  });
+  it("renders a cited ref the run never produced as an invalid (struck) chip, and a real one as a link", async () => {
+    const { RefChip } = await import("@/components/agent/ref-chip");
+    const { TooltipProvider } = await import("@/components/ui/tooltip");
+    render(<TooltipProvider>
+      <RefChip refId="TXN:FAKE" caseRef="FG-1" />
+      <RefChip refId="TXN:T1" caseRef="FG-1" ev={{ kind: "transaction", label: "T1", data: {}, text: null, link: { type: "transaction", external_id: "T1", id: 5 } }} />
+    </TooltipProvider>);
+    expect(screen.getByText("TXN:FAKE").className).toContain("line-through");
+    expect(screen.getByText("TXN:T1").closest("a")).toHaveAttribute("href", "/investigations/FG-1#txn-5");
+  });
+});

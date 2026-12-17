@@ -44,6 +44,10 @@ def owner_engine():
 def clean_db(owner_engine):
     """Empty mutable tables before each test. Only the owner can do this, and
     only by explicitly disabling the append-only triggers."""
+    from app.security.rate_limit import llm_requests, login_failures
+
+    login_failures.reset()
+    llm_requests.reset()
     with owner_engine.begin() as conn:
         conn.execute(text("ALTER TABLE audit_events DISABLE TRIGGER USER"))
         conn.execute(text(
