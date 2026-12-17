@@ -11,6 +11,9 @@ import os
 # Must run before importing anything from `app`, which reads settings at import.
 os.environ["DATABASE_URL"] = os.environ["TEST_APP_DATABASE_URL"]
 os.environ["MIGRATION_DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
+# Tests must never call the real LLM or write into the demo storage volume.
+os.environ["GEMINI_API_KEY"] = ""
+os.environ["STORAGE_DIR"] = "/tmp/fg-test-storage"
 
 import pytest  # noqa: E402
 from alembic.config import Config  # noqa: E402
@@ -44,7 +47,7 @@ def clean_db(owner_engine):
     with owner_engine.begin() as conn:
         conn.execute(text("ALTER TABLE audit_events DISABLE TRIGGER USER"))
         conn.execute(text(
-            "TRUNCATE audit_events, jobs, users, escalations, reviewer_actions, risk_indicators, investigations, "
+            "TRUNCATE audit_events, jobs, llm_calls, evidence_records, document_chunks, policy_documents, documents, users, escalations, reviewer_actions, risk_indicators, investigations, "
             "transaction_scores, model_runs, transactions, ingestion_batches, counterparties, customer_profiles, "
             "customers, compliance_rules RESTART IDENTITY CASCADE"
         ))
@@ -92,3 +95,38 @@ def login(client):
         return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
     return _login
+
+
+@pytest.fixture(scope="session")
+def _test_collections():
+    """Create the `test_` collections once per session (index creation is slow)."""
+    from app.rag.store import COLLECTIONS, ensure_collections, get_client
+    from tests.fakes import HashEmbedder
+
+    client = get_client()
+    for c in COLLECTIONS:
+        if client.collection_exists("test_" + c):
+            client.delete_collection("test_" + c)
+    ensure_collections(HashEmbedder.dimension, client, prefix="test_")
+    return client
+
+
+@pytest.fixture(autouse=True)
+def rag_isolation(_test_collections):
+    """Deterministic embeddings, emptied `test_` Qdrant collections, no LLM unless a test installs a fake."""
+    from qdrant_client import models
+
+    from app.llm.provider import set_llm
+    from app.rag.embeddings import set_embedder
+    from app.rag.store import COLLECTIONS, VectorStore, set_store
+    from tests.fakes import HashEmbedder
+
+    for c in COLLECTIONS:
+        _test_collections.delete("test_" + c, points_selector=models.FilterSelector(filter=models.Filter()), wait=True)
+    set_embedder(HashEmbedder())
+    set_store(VectorStore(prefix="test_"))
+    set_llm(None)
+    yield
+    set_embedder(None)
+    set_store(None)
+    set_llm(None)

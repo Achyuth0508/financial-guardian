@@ -51,6 +51,7 @@ services:
       MLFLOW_TRACKING_URI: http://mlflow:5000
       STORAGE_DIR: /data/storage
       GIT_PYTHON_REFRESH: quiet
+      FASTEMBED_CACHE_PATH: /data/storage/fastembed
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app"
     volumes:
       - ./backend:/app

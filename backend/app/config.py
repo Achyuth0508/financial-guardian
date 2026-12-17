@@ -30,6 +30,17 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
 
     gemini_api_key: str | None = None
+    # Verified available on 2026-12-17; older 2.x names are retired for new keys.
+    gemini_model: str = "gemini-3.5-flash"
+    llm_timeout_seconds: int = 60
+
+    # Local embedding model (FastEmbed / ONNX). The vector size is read from
+    # the model at startup, never hardcoded.
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    # Cosine similarity below this is treated as "not relevant". Calibrated
+    # against the seeded policy set; see docs/QDRANT_GUIDE.md.
+    retrieval_min_score: float = 0.66
+    max_upload_mb: int = 10
     document_retention_days: int = 365
 
     # Comma-separated list, e.g. "http://localhost:3000,http://127.0.0.1:3000"
@@ -37,6 +48,7 @@ class Settings(BaseSettings):
     job_worker_threads: int = 2
     escalation_sla_hours: int = 48
     model_dir: str = "/data/storage/models"
+    agent_max_tool_calls: int = 14
 
     @property
     def cors_origin_list(self) -> list[str]:

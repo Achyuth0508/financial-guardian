@@ -3,7 +3,8 @@
 from sqlalchemy.orm import Session
 
 from app.jobs.registry import register
-from app.services import monitoring
+from app.models.cases import Investigation
+from app.services import case_history, documents, monitoring
 
 
 @register("ml.train_model")
@@ -17,3 +18,19 @@ def train_model(payload: dict, session: Session) -> dict:
 @register("monitoring.run_detection")
 def run_detection(payload: dict, session: Session) -> dict:
     return monitoring.run_detection(session, payload.get("user_id"), int(payload.get("window_days", 30)))
+
+
+@register("documents.ingest")
+def ingest_document(payload: dict, session: Session) -> dict:
+    return documents.process_document(session, int(payload["document_id"]))
+
+
+@register("documents.retention_purge")
+def retention_purge(payload: dict, session: Session) -> dict:
+    return documents.purge_expired(session)
+
+
+@register("case_history.index")
+def index_case_history(payload: dict, session: Session) -> dict:
+    inv = session.get(Investigation, int(payload["investigation_id"]))
+    return {"indexed": bool(inv and case_history.index_case(session, inv))}

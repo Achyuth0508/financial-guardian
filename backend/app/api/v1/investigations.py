@@ -6,6 +6,7 @@ from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.jobs.deps import JobRunnerDep
 from app.models.auth import User
 from app.models.cases import CaseStatus, Escalation, Investigation, ReviewerAction, RiskIndicator
 from app.models.monitoring import Customer, ModelRun, Transaction, TransactionScore
@@ -149,7 +150,7 @@ def get_case(case_ref: str, db: DB, user: Reader) -> CaseDetail:
 
 
 @router.post("/{case_ref}/actions", response_model=ActionOut)
-def take_action(case_ref: str, body: ActionRequest, db: DB,
+def take_action(case_ref: str, body: ActionRequest, db: DB, runner: JobRunnerDep,
                 user: Annotated[User, Depends(require_permission("cases:review"))]) -> ActionOut:
     inv = get_visible_case(db, user, case_ref)
     # Row lock: two reviewers acting at once can't both transition from the same status.
@@ -163,4 +164,7 @@ def take_action(case_ref: str, body: ActionRequest, db: DB,
         db.rollback()
         raise HTTPException(exc.status_code, str(exc)) from None
     db.commit()
+    if inv.status == CaseStatus.closed:
+        # Index the closed case as historical context (best effort, off the request path).
+        runner.submit("case_history.index", {"investigation_id": inv.id}, created_by=user.id)
     return ActionOut.model_validate(record)
