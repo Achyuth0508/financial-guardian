@@ -4,7 +4,7 @@ An AI-assisted financial compliance and risk-intelligence platform (portfolio pr
 It helps human reviewers investigate suspicious transaction patterns. **It never makes
 consequential decisions on its own.** All customers, transactions and documents are synthetic.
 
-> **Status: Phase 1 (Foundation) complete.** See [docs/PROGRESS.md](docs/PROGRESS.md) for what
+> **Status: Phases 1–3 complete (foundation, UI, monitoring + ML).** See [docs/PROGRESS.md](docs/PROGRESS.md) for what
 > exists today. Features described in the architecture but not yet built are marked as planned.
 
 ## Quick start
@@ -16,11 +16,12 @@ for work outside containers.
 cp .env.example .env            # then replace every "change-me" value
 docker compose up -d --build    # postgres, qdrant, mlflow, api, web
 docker compose exec api python -m app.scripts.seed_users   # synthetic reviewer accounts
+docker compose exec api python -m app.scripts.seed_demo    # synthetic data, model training, detection (~2 min)
 ```
 
 | Service | URL |
 |---|---|
-| Web app (system status) | http://localhost:3010/system-status |
+| Web app | http://localhost:3010 |
 | API docs (OpenAPI) | http://localhost:8010/docs |
 | API readiness | http://localhost:8010/api/v1/health/ready |
 | MLflow | http://localhost:5000 |
@@ -35,8 +36,11 @@ with the `DEMO_USER_PASSWORD` from your `.env`.
 ## Tests
 
 ```bash
-docker compose exec api pytest -v
+docker compose exec api pytest -v          # backend (needs the stack running)
+cd frontend && npm run test:docker         # frontend component tests in a Node container
 ```
+
+To reset demo data: `Get-Content docker/postgres/reset-demo-data.sql | docker compose exec -T postgres psql -U fg_owner -d financial_guardian`, then rerun `seed_demo`.
 
 Tests run against a real Postgres test database (`financial_guardian_test`) because they check
 Postgres-specific behaviour (advisory locks, triggers, role grants).
@@ -50,4 +54,6 @@ Postgres-specific behaviour (advisory locks, triggers, role grants).
 - [INTERVIEW_PREPARATION.md](docs/INTERVIEW_PREPARATION.md): questions based on this code
 - [PROGRESS.md](docs/PROGRESS.md): phase log
 
-Planned with later phases: AGENT_WORKFLOW.md, QDRANT_GUIDE.md, ML_PIPELINE.md and MODEL_EVALUATION.md.
+- [ML_PIPELINE.md](docs/ML_PIPELINE.md) / [MODEL_EVALUATION.md](docs/MODEL_EVALUATION.md): ML and measured results
+
+Planned with later phases: AGENT_WORKFLOW.md, QDRANT_GUIDE.md.

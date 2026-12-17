@@ -34,3 +34,16 @@ New sections are added as each phase is built.
 16. **Why do the tests use a real Postgres database instead of SQLite or mocks?**
 17. **How is the test database reset between tests,** given that `audit_events` can't be truncated? (`conftest.py::clean_db`)
 18. **What does the readiness endpoint actually check,** and why is "liveness vs readiness" a useful split in container orchestration?
+
+## Phase 2–3: Monitoring, ML and UI
+
+19. **Why Isolation Forest instead of a supervised classifier?** Real AML has almost no reliable labels. IF needs none. Our synthetic labels are used *only* to evaluate it (`app/ml/evaluation.py`).
+20. **How did you prevent feature leakage?** Every feature in `app/ml/features.py` uses only earlier transactions (rolling windows that are closed on the left). The baseline is past-only, and the split is by time (70/30).
+21. **How is the threshold chosen, and why not tune it on labels?** It is the 99th percentile of training scores. Tuning on test labels would inflate the reported metrics.
+22. **Why is IF bad at the `off_hours` pattern (recall 0.05)?** One unusual feature out of ten rarely isolates a point quickly. Rules catch it at 0.90. That's why the two signals are kept separate.
+23. **Why PR-AUC rather than ROC-AUC?** 0.65% positives. ROC-AUC looks good because of the many true negatives, while PR-AUC shows the precision a reviewer actually experiences. The random baseline is about 0.0065.
+24. **Why isn't the anomaly score shown as a probability?** `-score_samples` is a path-length measure and isn't calibrated. The UI calls it an "anomaly score".
+25. **How does the priority score work, and what are its limitations?** It's a weighted mix of rule severity, ML score and indicator diversity (`case_generation.priority_score`). It's a queue-ordering heuristic that hasn't been validated against outcomes.
+26. **How is the review workflow enforced?** `services/workflow.py` has a transition table, checked in this order: permission → status → high-risk role → reason → outcome. The case row is locked (`SELECT ... FOR UPDATE`) during an action.
+27. **Why does the browser never see the JWT?** The Next.js route handler stores it in an httpOnly SameSite=Strict cookie. All calls go through `/api/proxy`, which checks the Origin and an allowlist of path prefixes.
+28. **What does the IF range limitation mean?** Trees split only inside the training range, so a value 100× beyond the training max isolates no faster than one just past it.
