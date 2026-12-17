@@ -47,7 +47,7 @@ def clean_db(owner_engine):
     with owner_engine.begin() as conn:
         conn.execute(text("ALTER TABLE audit_events DISABLE TRIGGER USER"))
         conn.execute(text(
-            "TRUNCATE audit_events, jobs, llm_calls, evidence_records, document_chunks, policy_documents, documents, users, escalations, reviewer_actions, risk_indicators, investigations, "
+            "TRUNCATE audit_events, jobs, agent_reviews, citation_checks, agent_steps, agent_runs, llm_calls, evidence_records, document_chunks, policy_documents, documents, users, escalations, reviewer_actions, risk_indicators, investigations, "
             "transaction_scores, model_runs, transactions, ingestion_batches, counterparties, customer_profiles, "
             "customers, compliance_rules RESTART IDENTITY CASCADE"
         ))

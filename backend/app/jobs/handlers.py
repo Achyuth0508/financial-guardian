@@ -34,3 +34,10 @@ def retention_purge(payload: dict, session: Session) -> dict:
 def index_case_history(payload: dict, session: Session) -> dict:
     inv = session.get(Investigation, int(payload["investigation_id"]))
     return {"indexed": bool(inv and case_history.index_case(session, inv))}
+
+
+@register("agent.investigate")
+def agent_investigate(payload: dict, session: Session) -> dict:
+    from app.agent.runner import execute_run
+
+    return execute_run(session, int(payload["run_id"]))

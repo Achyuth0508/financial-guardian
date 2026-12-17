@@ -87,4 +87,4 @@ def answer_question(session: Session, question: str, user_id: int | None) -> dic
         answer = ("The model produced an answer, but none of its citations could be verified against the "
                   "retrieved policy text, so it is not shown. Review the passages below directly.")
     return base | {"mode": "generated", "answer_status": status, "answer": answer, "citations": valid,
-                   "rejected_citations": rejected, "model": llm.model}
+                   "rejected_citations": rejected, "model": llm.model}  # model that actually answered

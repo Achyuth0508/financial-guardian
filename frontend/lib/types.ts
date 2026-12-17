@@ -143,3 +143,48 @@ export type PolicyAnswer = {
   citations: CitationCheck[]; rejected_citations: CitationCheck[]; passages: (Passage & { document_uuid: string })[];
   model: string | null;
 };
+
+export type AgentRunSummary = {
+  id: number; status: "queued" | "running" | "awaiting_review" | "reviewed" | "failed"; model: string | null;
+  prompt_version: string; started_by: string | null; created_at: string; started_at: string | null;
+  finished_at: string | null; tool_call_count: number; error: string | null; suggested_action: string | null;
+  invalid_citations: number | null;
+};
+
+export type EvidenceIndexItem = {
+  kind: string; label: string; data: Record<string, unknown>; text: string | null;
+  link: { type?: string; external_id?: string; id?: number; document_uuid?: string; chunk_id?: number };
+};
+
+export type AgentReport = {
+  summary: string;
+  findings: { statement: string; refs: string[]; quote: string | null }[];
+  risk_indicators: { indicator: string; refs: string[] }[];
+  policy_references: { ref: string; relevance: string; quote: string }[];
+  missing_information: string[];
+  suggested_next_steps: string[];
+  reviewer_recommendation: { suggested_action: string; suggested_outcome: string | null; rationale: string; refs: string[] };
+  _validation?: { failed: Record<string, number[]> };
+  _evidence?: Record<string, EvidenceIndexItem>;
+};
+
+export type CoverageItem = { value: number | null; detail: string };
+export type AgentCoverage = {
+  findings_supported: CoverageItem; indicator_coverage: CoverageItem; policy_support: CoverageItem;
+  data_consistency: CoverageItem; invalid_citations: number; note: string;
+};
+
+export type AgentStep = {
+  seq: number; node: string; kind: "node" | "tool" | "llm" | "guardrail"; tool_name: string | null;
+  requested_by: string | null; args: Record<string, unknown> | null; result: Record<string, unknown> | null;
+  evidence_refs: string[]; status: "ok" | "error" | "rejected"; error: string | null; duration_ms: number; created_at: string;
+};
+
+export type AgentRunDetail = AgentRunSummary & {
+  case_ref: string; report: AgentReport | null; coverage: AgentCoverage | null;
+  guardrails: { rule: string; reason: string; from: string; to: string }[];
+  steps: AgentStep[];
+  citation_checks: { section: string; item_index: number; ref: string; valid: boolean; reason: string; detail: string | null }[];
+  llm_calls: { id: number; model: string; input_tokens: number | null; output_tokens: number | null; latency_ms: number; status: string; error: string | null; created_at: string }[];
+  reviews: { verdict: string; note: string; reviewer: string; created_at: string }[];
+};

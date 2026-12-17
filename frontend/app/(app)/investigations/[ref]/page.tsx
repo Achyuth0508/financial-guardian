@@ -10,6 +10,7 @@ import { ActivityChart } from "@/components/investigation/activity-chart";
 import { TransactionsTable } from "@/components/investigation/transactions-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CaseEvidence } from "@/components/investigation/case-evidence";
+import { InvestigationAiTab } from "@/components/agent/investigation-ai-tab";
 import { useApi } from "@/lib/client-api";
 import { ACTION_LABEL, STATUS_LABEL, fmtCountdown, fmtDate, fmtDateTime, fmtMoney } from "@/lib/format";
 import type { CaseDetail } from "@/lib/types";
@@ -158,8 +159,7 @@ export default function InvestigationPage({ params }: { params: Promise<{ ref: s
         </TabsContent>
 
         <TabsContent value="ai">
-          <Panel><Empty icon={<Bot />} title="No AI investigation has been run"
-            detail="The LangGraph investigation workflow, with its tool calls, citations and citation validation, is not connected yet. When it is, each run will be traced here step by step." /></Panel>
+          <InvestigationAiTab caseRef={ref} />
         </TabsContent>
 
         <TabsContent value="evidence">

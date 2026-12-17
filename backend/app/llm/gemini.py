@@ -17,14 +17,22 @@ _RETRYABLE = {429, 500, 502, 503, 504}
 
 
 class GeminiClient:
-    def __init__(self, api_key: str, model: str, timeout_s: int = 60) -> None:
+    """Calls the primary model; on timeout/overload/server error it switches to the
+    fallback model and STAYS on it for the rest of this client's life, so a
+    multi-turn conversation never mixes models. Every attempt is recorded in
+    llm_calls with the model that actually handled it."""
+
+    def __init__(self, api_key: str, model: str, timeout_s: int = 60, fallback: str | None = None) -> None:
         self.model = model
+        self.primary = model
+        self.fallback = fallback if fallback and fallback != model else None
         self._client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=timeout_s * 1000))
 
     def _call(self, contents, config: types.GenerateContentConfig, meta: CallMeta, prompt_for_hash: str):
-        start = time.monotonic()
         last: Exception | None = None
-        for attempt in range(3):
+        max_attempts = 6  # provider overload (429/503) is usually transient; back off patiently
+        for attempt in range(max_attempts):
+            start = time.monotonic()
             try:
                 resp = self._client.models.generate_content(model=self.model, contents=contents, config=config)
                 usage = resp.usage_metadata
@@ -35,15 +43,19 @@ class GeminiClient:
                 return resp
             except errors.APIError as e:
                 last = e
-                if getattr(e, "code", None) in _RETRYABLE and attempt < 2:
-                    time.sleep(2 ** attempt * 2)
-                    continue
-                break
+                record_call(meta=meta, model=self.model, prompt_hash=sha256(prompt_for_hash),
+                            latency_ms=int((time.monotonic() - start) * 1000), status="error", error=str(e)[:500])
+                if getattr(e, "code", None) not in _RETRYABLE or attempt == max_attempts - 1:
+                    break
+                if self.fallback and self.model != self.fallback:
+                    self.model = self.fallback  # switch once, then stay
+                else:
+                    time.sleep(min(30, 4 * 2 ** attempt))
             except Exception as e:  # network errors
                 last = e
+                record_call(meta=meta, model=self.model, prompt_hash=sha256(prompt_for_hash),
+                            latency_ms=int((time.monotonic() - start) * 1000), status="error", error=str(e)[:500])
                 break
-        record_call(meta=meta, model=self.model, prompt_hash=sha256(prompt_for_hash),
-                    latency_ms=int((time.monotonic() - start) * 1000), status="error", error=str(last))
         raise LLMUnavailable(f"Gemini call failed: {type(last).__name__}: {str(last)[:300]}") from last
 
     def generate_json(self, *, system: str, prompt: str, schema: type[T], meta: CallMeta) -> T:

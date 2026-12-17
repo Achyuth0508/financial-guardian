@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     # Verified available on 2026-12-17; older 2.x names are retired for new keys.
     gemini_model: str = "gemini-3.5-flash"
+    # Used when the primary model times out or is overloaded (observed on
+    # 2026-12-17: flash models returning 504 while flash-lite answered in ~2 s).
+    gemini_fallback_model: str | None = "gemini-3.5-flash-lite"
     llm_timeout_seconds: int = 60
 
     # Local embedding model (FastEmbed / ONNX). The vector size is read from

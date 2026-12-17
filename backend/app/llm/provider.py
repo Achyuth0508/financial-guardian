@@ -23,4 +23,4 @@ def get_llm() -> LLMClient:
         raise LLMUnavailable("GEMINI_API_KEY is not configured")
     from app.llm.gemini import GeminiClient
 
-    return GeminiClient(s.gemini_api_key, s.gemini_model, s.llm_timeout_seconds)
+    return GeminiClient(s.gemini_api_key, s.gemini_model, s.llm_timeout_seconds, s.gemini_fallback_model)

@@ -3,18 +3,24 @@
  * Panels that describe the currently selected case: AI summary, approval lane,
  * reviewer confidence. They receive the real case detail from the API.
  */
-import { Bot, CheckCircle2, ExternalLink, Gauge, HelpCircle, Send, ShieldAlert, Sparkles, UserCheck } from "lucide-react";
+import { Bot, CheckCircle2, ExternalLink, Gauge, HelpCircle, Loader2, Play, Send, ShieldAlert, Sparkles, UserCheck, XCircle } from "lucide-react";
+import { useCan } from "@/components/shell/session";
 import Link from "next/link";
 import { useState } from "react";
+import { ACTION_TONE, CoverageMeters } from "@/components/agent/agent-report";
+import { RunStatus } from "@/components/agent/investigation-ai-tab";
+import { RefChip } from "@/components/agent/ref-chip";
+import type { useAgentRuns } from "@/components/agent/use-agent";
 import { ActionDialog } from "@/components/fg/action-dialog";
 import { RiskBadge, SeverityBadge, SourceBadge, StatusBadge, Tag } from "@/components/fg/badges";
 import { Panel, PanelBody, PanelHeader } from "@/components/fg/panel";
 import { Empty, ErrorState, Loading } from "@/components/fg/states";
-import { ACTION_LABEL } from "@/lib/format";
+import { ACTION_LABEL, humanize } from "@/lib/format";
 import type { CaseDetail } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type DetailState = { data: CaseDetail | null; error: string | null; loading: boolean; reload: () => void };
+type Agent = ReturnType<typeof useAgentRuns>;
 
 function CaseGate({ ref_, state, children }: { ref_: string | null; state: DetailState; children: (d: CaseDetail) => React.ReactNode }) {
   if (!ref_) return <Empty title="No case selected" detail="Select a case in the review queue." />;
@@ -25,7 +31,9 @@ function CaseGate({ ref_, state, children }: { ref_: string | null; state: Detai
 
 // -------------------------------------------------------- B. AI summary ---
 
-export function AiSummaryPanel({ caseRef, state }: { caseRef: string | null; state: DetailState }) {
+export function AiSummaryPanel({ caseRef, state, agent }: { caseRef: string | null; state: DetailState; agent: Agent }) {
+  const canRun = useCan("cases:review");
+  const run = agent.detail;
   return (
     <Panel className="col-span-12 h-[340px] xl:col-span-5">
       <PanelHeader title="Source-Grounded AI Summary" icon={<Sparkles />} meta={caseRef ?? undefined}
@@ -36,16 +44,47 @@ export function AiSummaryPanel({ caseRef, state }: { caseRef: string | null; sta
             const rules = d.indicators.filter((i) => i.source === "rule");
             const ml = d.indicators.filter((i) => i.source === "ml");
             const top = [...rules].sort((a, b) => "hml".indexOf(a.severity[0]) - "hml".indexOf(b.severity[0])).slice(0, 4);
+            if (run?.report) {
+              const failed = run.report._validation?.failed?.finding ?? [];
+              const ev = run.report._evidence ?? {};
+              return (
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex items-center gap-2 text-[10.5px] text-muted">
+                    <RunStatus status={run.status} /><span>run #{run.id} · {run.model}</span>
+                    {run.coverage && <Tag tone={(run.coverage.findings_supported.value ?? 0) >= 0.75 ? "ok" : "warn"} className="ml-auto">
+                      {Math.round((run.coverage.findings_supported.value ?? 0) * 100)}% findings supported</Tag>}
+                  </div>
+                  <p className="leading-relaxed text-text">{run.report.summary}</p>
+                  <div className="label-caps">Key findings ({run.report.findings.length}) · invalid citations: {run.coverage?.invalid_citations ?? 0}</div>
+                  <ul className="flex flex-col gap-1.5">
+                    {run.report.findings.slice(0, 5).map((f, i) => (
+                      <li key={i} className={cn("flex items-start gap-1.5 border-l-2 pl-2", failed.includes(i) ? "border-risk" : "border-ok/60")}>
+                        {failed.includes(i) ? <XCircle className="mt-0.5 size-3 shrink-0 text-risk" /> : <CheckCircle2 className="mt-0.5 size-3 shrink-0 text-ok" />}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-text">{f.statement}</div>
+                          <div className="mt-0.5 flex flex-wrap gap-1">{f.refs.map((r) => <RefChip key={r} refId={r.trim()} ev={ev[r.trim()]} caseRef={d.case.case_ref} invalid />)}</div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <Link href={`/investigations/${d.case.case_ref}`} className="text-[11px] text-accent hover:underline">Full report, citation checks and execution trace →</Link>
+                </div>
+              );
+            }
             return (
               <div className="flex flex-col gap-3">
                 <div className="flex items-start gap-2 border border-line bg-panel-2/50 p-2.5">
                   <Bot className="mt-0.5 size-4 shrink-0 text-faint" />
                   <div className="text-[11.5px]">
-                    <div className="font-medium text-text">No AI investigation has been run for this case.</div>
-                    <div className="text-muted">The AI summary, its citations and the evidence-coverage indicator appear after an
-                      investigation run. Below are the deterministic findings it will be grounded in.</div>
+                    <div className="font-medium text-text">{agent.active ? "AI investigation in progress…" : run?.status === "failed" ? "The last AI investigation failed." : "No AI investigation has been run for this case."}</div>
+                    <div className="text-muted">{run?.status === "failed" ? run.error : "The AI summary, its validated citations and evidence-coverage indicators appear after a run. Below are the deterministic findings it is grounded in."}</div>
                   </div>
-                  <Tag tone="muted" className="ml-auto">Coverage —</Tag>
+                  {canRun && (
+                    <button onClick={agent.start} disabled={agent.starting || agent.active}
+                      className="ml-auto flex h-7 shrink-0 items-center gap-1 border border-accent/50 px-2 text-[11.5px] text-accent hover:bg-accent/10 disabled:opacity-50">
+                      {agent.active || agent.starting ? <Loader2 className="size-3 animate-spin" /> : <Play className="size-3" />}Run
+                    </button>
+                  )}
                 </div>
                 <div>
                   <div className="label-caps mb-1.5">Key findings · rules ({rules.length}) · ML ({ml.length})</div>
@@ -91,7 +130,8 @@ const DECISIONS = [
   { action: "escalate", label: "Escalate", icon: ShieldAlert, cls: "border-risk/50 text-risk hover:bg-risk/10" },
 ];
 
-export function ApprovalLanePanel({ caseRef, state, onChanged }: { caseRef: string | null; state: DetailState; onChanged: () => void }) {
+export function ApprovalLanePanel({ caseRef, state, agent, onChanged }: { caseRef: string | null; state: DetailState; agent: Agent; onChanged: () => void }) {
+  const rec = agent.detail?.report?.reviewer_recommendation;
   const [action, setAction] = useState<string | null>(null);
   return (
     <Panel className="col-span-12 h-[290px] md:col-span-6 xl:col-span-4">
@@ -108,9 +148,15 @@ export function ApprovalLanePanel({ caseRef, state, onChanged }: { caseRef: stri
                 </div>
                 <div className="grid grid-cols-[110px_1fr] gap-y-1 text-[11.5px]">
                   <span className="text-muted">Suggested action</span>
-                  <span className="text-faint">None. No AI investigation run.</span>
+                  {rec ? (
+                    <span className="flex flex-wrap items-center gap-1">
+                      <Tag tone={ACTION_TONE[rec.suggested_action] ?? "muted"}>{ACTION_LABEL[rec.suggested_action] ?? rec.suggested_action}</Tag>
+                      {rec.suggested_outcome && <Tag>{humanize(rec.suggested_outcome)}</Tag>}
+                      {(agent.detail?.guardrails.length ?? 0) > 0 && <Tag tone="warn" className="gap-1"><ShieldAlert className="size-3" />guardrail</Tag>}
+                    </span>
+                  ) : <span className="text-faint">None. No AI investigation run.</span>}
                   <span className="text-muted">AI rationale</span>
-                  <span className="text-faint">Not available</span>
+                  {rec ? <span className="line-clamp-3 text-text" title={rec.rationale}>{rec.rationale}</span> : <span className="text-faint">Not available</span>}
                   <span className="text-muted">Risk indicators</span>
                   <span className="flex flex-wrap gap-1">
                     {[...new Set(d.indicators.map((i) => i.rule_id ?? "ML"))].map((r) => <Tag key={r} className="font-mono">{r}</Tag>)}
@@ -165,7 +211,8 @@ function Meter({ label, value, detail, na }: { label: string; value?: number; de
   );
 }
 
-export function ReviewerConfidencePanel({ caseRef, state }: { caseRef: string | null; state: DetailState }) {
+export function ReviewerConfidencePanel({ caseRef, state, agent }: { caseRef: string | null; state: DetailState; agent: Agent }) {
+  const cov = agent.detail?.coverage;
   return (
     <Panel className="col-span-12 h-[290px] md:col-span-6 xl:col-span-3">
       <PanelHeader title="Reviewer Confidence" icon={<Gauge />} />
@@ -185,8 +232,10 @@ export function ReviewerConfidencePanel({ caseRef, state }: { caseRef: string | 
                 <Meter label="Signal agreement" value={txnIds.size ? both / txnIds.size : undefined}
                   detail={`${both} of ${txnIds.size} flagged transactions raised by both rules and ML`}
                   na={txnIds.size ? undefined : "No transaction-level indicators"} />
-                <Meter label="Policy support" detail="" na="Not available: policy retrieval is not yet connected" />
-                <Meter label="Evidence coverage" detail="" na="Not available: requires an AI investigation run" />
+                <Meter label="Policy support" value={cov?.policy_support.value ?? undefined} detail={cov?.policy_support.detail ?? ""}
+                  na={cov ? undefined : "Requires an AI investigation run"} />
+                <Meter label="Evidence coverage" value={cov?.findings_supported.value ?? undefined} detail={cov?.findings_supported.detail ?? ""}
+                  na={cov ? undefined : "Requires an AI investigation run"} />
                 <p className="border-t border-line pt-2 text-[10.5px] text-faint">These describe evidence quality. They are not a probability that any conclusion is correct.</p>
               </div>
             );

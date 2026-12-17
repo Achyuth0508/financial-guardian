@@ -6,6 +6,7 @@ import { QueuePanel } from "@/components/command-center/queue-panel";
 import {
   EscalationPanel, EvidencePacketPanel, PilotMetricsPanel, PolicyAssistantPanel,
 } from "@/components/command-center/system-panels";
+import { useAgentRuns } from "@/components/agent/use-agent";
 import { DemoBadge } from "@/components/fg/badges";
 import { Stat } from "@/components/fg/panel";
 import { useApi } from "@/lib/client-api";
@@ -18,6 +19,7 @@ function CommandCenter() {
   const metrics = useApi<PilotMetrics>("metrics/pilot");
   const top = useApi<Page<CaseListItem>>(selected ? null : "investigations?open_only=true&page_size=1");
   const detail = useApi<CaseDetail>(selected ? `investigations/${selected}` : null);
+  const agent = useAgentRuns(selected);
 
   // Default selection: the highest-priority open case.
   useEffect(() => {
@@ -48,12 +50,12 @@ function CommandCenter() {
 
       <div className="grid grid-cols-12 gap-2">
         <QueuePanel selected={selected} onSelect={(ref) => router.replace(`/command-center?case=${ref}`, { scroll: false })} />
-        <AiSummaryPanel caseRef={selected} state={detail} />
+        <AiSummaryPanel caseRef={selected} state={detail} agent={agent} />
         <EvidencePacketPanel caseRef={selected} />
         <PolicyAssistantPanel />
-        <ApprovalLanePanel caseRef={selected} state={detail} onChanged={refreshAll} />
+        <ApprovalLanePanel caseRef={selected} state={detail} agent={agent} onChanged={refreshAll} />
         <EscalationPanel />
-        <ReviewerConfidencePanel caseRef={selected} state={detail} />
+        <ReviewerConfidencePanel caseRef={selected} state={detail} agent={agent} />
         <PilotMetricsPanel data={metrics.data} error={metrics.error} reload={metrics.reload} />
       </div>
     </div>

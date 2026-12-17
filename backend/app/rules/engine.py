@@ -76,7 +76,8 @@ def _r_tm004(tx, c, rule):
     tx = tx.assign(_near=counts.reindex(tx["id"]).to_numpy())
     m = tx["_near"] >= c["min_occurrences_7d"]
     return [(r, f"{int(r._near)} transactions between {thr * c['band_lower_fraction']:,.0f} and {thr:,.0f} within 7 days",
-             {"amount": r.amount, "occurrences_7d": int(r._near), "reporting_threshold": thr})
+             {"amount": r.amount, "occurrences_7d": int(r._near), "reporting_threshold": thr,
+              "band_lower_bound": round(thr * c["band_lower_fraction"], 2)})
             for _, r in tx[m].iterrows()]
 
 
